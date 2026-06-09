@@ -607,7 +607,7 @@ export default function IntakeForm({ onAddRecord, setTab }) {
               <span style={{ fontWeight: '600', fontSize: '14px' }}>Bảng Dự Tính Chi Phí</span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
               <div className="form-group">
                 <label className="form-label">Phí dịch vụ Saigon Motor (VNĐ)</label>
                 <input type="number" className="form-control" value={totalServiceFee} disabled style={{ opacity: 0.8, cursor: 'not-allowed', background: 'var(--bg-secondary)' }} />
@@ -616,7 +616,7 @@ export default function IntakeForm({ onAddRecord, setTab }) {
               <div className="form-group">
                 <label className="form-label">Lệ phí nhà nước (VNĐ)</label>
                 <input type="number" className="form-control" value={stateFee} onChange={e => setStateFee(parseFloat(e.target.value) || 0)} />
-                <span style={{ fontSize: '10px', color: 'var(--text-tertiary)', marginTop: '2px', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }} title={combinedStateFeeDescription}>
+                <span style={{ fontSize: '10px', color: 'var(--text-tertiary)', marginTop: '2px', display: 'block', lineHeight: '1.4' }} title={combinedStateFeeDescription}>
                   {combinedStateFeeDescription || 'Tự động tính theo loại xe'}
                 </span>
               </div>
@@ -624,7 +624,7 @@ export default function IntakeForm({ onAddRecord, setTab }) {
               <div className="form-group">
                 <label className="form-label">Phạt chậm sang tên (nếu có)</label>
                 <input type="number" className="form-control" value={penalties} onChange={e => setPenalties(parseFloat(e.target.value) || 0)} />
-                <span style={{ fontSize: '10px', color: 'var(--text-tertiary)', marginTop: '2px' }}>
+                <span style={{ fontSize: '10px', color: 'var(--text-tertiary)', marginTop: '2px', display: 'block', lineHeight: '1.4' }}>
                   Quá 30 ngày phạt hành chính
                 </span>
               </div>
