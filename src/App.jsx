@@ -1,0 +1,256 @@
+import React, { useState } from 'react';
+import { INITIAL_RECORDS } from './data/mockData';
+import Dashboard from './components/Dashboard';
+import IntakeForm from './components/IntakeForm';
+import RecordsList from './components/RecordsList';
+import RecordDetail from './components/RecordDetail';
+import AiAssistant from './components/AiAssistant';
+import QuotePrint from './components/QuotePrint';
+import IntroPortal from './components/IntroPortal';
+import { LayoutDashboard, FileText, ClipboardPlus, Sparkles, HelpCircle, Shield, ChevronRight, Menu, LogOut } from 'lucide-react';
+
+export default function App() {
+  const [records, setRecords] = useState(INITIAL_RECORDS);
+  const [activeTab, setActiveTab] = useState('dashboard'); // dashboard, list, create, detail, print
+  const [selectedRecord, setSelectedRecord] = useState(null);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('saigon_motor_auth'));
+
+  // Add new record
+  const handleAddRecord = (newRecord) => {
+    setRecords([newRecord, ...records]);
+    setSelectedRecord(newRecord);
+    setActiveTab('detail');
+  };
+
+  // Update existing record
+  const handleUpdateRecord = (updatedRecord) => {
+    const updatedList = records.map(r => r.id === updatedRecord.id ? updatedRecord : r);
+    setRecords(updatedList);
+    setSelectedRecord(updatedRecord);
+  };
+
+  // Select record for detail view
+  const handleSelectRecord = (record) => {
+    setSelectedRecord(record);
+    setActiveTab('detail');
+  };
+
+  // Handle invoice printing navigation
+  const handlePrintRecord = (record) => {
+    setSelectedRecord(record);
+    setActiveTab('print');
+  };
+
+  const handleUnlock = () => {
+    localStorage.setItem('saigon_motor_auth', 'true');
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('saigon_motor_auth');
+    setIsAuthenticated(false);
+  };
+
+  if (!isAuthenticated) {
+    return <IntroPortal onUnlock={handleUnlock} />;
+  }
+
+  return (
+    <div className="app-wrapper">
+      
+      {/* Sidebar Navigation */}
+      <aside className="sidebar no-print">
+        {/* Brand Logo Section */}
+        <div style={{ 
+          padding: '16px 20px', 
+          borderBottom: '1px solid var(--border-color)', 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: '12px',
+          background: 'linear-gradient(180deg, rgba(249,115,22,0.05) 0%, rgba(0,0,0,0) 100%)'
+        }}>
+          <img src="/logo.png" alt="368 Group Logo" style={{
+            width: '40px',
+            height: '40px',
+            objectFit: 'contain',
+            borderRadius: '4px',
+            background: '#ffffff',
+            padding: '2px'
+          }} />
+          <div>
+            <span style={{ fontWeight: '700', fontSize: '14px', display: 'block', color: 'var(--text-primary)', letterSpacing: '0.03em', lineHeight: '1.2' }}>368 GROUP</span>
+            <span style={{ fontSize: '11px', color: 'var(--brand-color)', fontWeight: '600' }}>SAIGON MOTOR</span>
+          </div>
+        </div>
+
+        {/* Sidebar Menu Items */}
+        <nav style={{ padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: '8px', flexGrow: 1 }}>
+          <button 
+            className={`btn ${activeTab === 'dashboard' ? 'btn-primary' : 'btn-secondary'}`} 
+            style={{ justifyContent: 'flex-start', border: 'none', background: activeTab === 'dashboard' ? 'var(--brand-color)' : 'transparent', color: activeTab === 'dashboard' ? '#fff' : 'var(--text-secondary)' }}
+            onClick={() => setActiveTab('dashboard')}
+          >
+            <LayoutDashboard size={18} />
+            <span>Dashboard Tổng Quan</span>
+          </button>
+
+          <button 
+            className={`btn ${activeTab === 'list' || activeTab === 'detail' ? 'btn-primary' : 'btn-secondary'}`} 
+            style={{ justifyContent: 'flex-start', border: 'none', background: (activeTab === 'list' || activeTab === 'detail') ? 'var(--brand-color)' : 'transparent', color: (activeTab === 'list' || activeTab === 'detail') ? '#fff' : 'var(--text-secondary)' }}
+            onClick={() => setActiveTab('list')}
+          >
+            <FileText size={18} />
+            <span>Danh Sách Hồ Sơ</span>
+          </button>
+
+          <button 
+            className={`btn ${activeTab === 'create' ? 'btn-primary' : 'btn-secondary'}`} 
+            style={{ justifyContent: 'flex-start', border: 'none', background: activeTab === 'create' ? 'var(--brand-color)' : 'transparent', color: activeTab === 'create' ? '#fff' : 'var(--text-secondary)' }}
+            onClick={() => setActiveTab('create')}
+          >
+            <ClipboardPlus size={18} />
+            <span>Tiếp Nhận Xe Mới</span>
+          </button>
+
+          <button 
+            className="btn btn-secondary" 
+            style={{ 
+              justifyContent: 'flex-start', 
+              border: 'none', 
+              background: 'transparent', 
+              color: 'var(--text-tertiary)',
+              marginTop: 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px'
+            }}
+            onClick={handleLogout}
+          >
+            <LogOut size={18} style={{ color: 'var(--risk-red)' }} />
+            <span>Đăng Xuất (Khóa App)</span>
+          </button>
+        </nav>
+
+        {/* Sidebar Footer Info */}
+        <div style={{ 
+          padding: '16px', 
+          borderTop: '1px solid var(--border-color)', 
+          background: 'var(--bg-primary)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          fontSize: '11px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)' }}>
+            <Shield size={14} style={{ color: 'var(--risk-green)' }} />
+            <span style={{ fontWeight: '600' }}>CÔNG TY TNHH OTO XE MÁY 368</span>
+          </div>
+          <div style={{ color: 'var(--text-tertiary)', lineHeight: '1.4' }}>
+            <div>MST: 0316339254</div>
+            <div>Địa chỉ: 745 Phạm Văn Đồng, Hiệp Bình, TP. HCM</div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Panel Viewport */}
+      <main className="main-content">
+        
+        {/* Top Navbar Header (hidden on print) */}
+        <header className="no-print" style={{ 
+          height: '64px', 
+          borderBottom: '1px solid var(--border-color)', 
+          display: 'flex', 
+          alignItems: 'center', 
+          justifyContent: 'space-between', 
+          padding: '0 24px', 
+          background: 'var(--bg-secondary)',
+          flexShrink: 0
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '13px', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+              MÔI TRƯỜNG VẬN HÀNH NỘI BỘ
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            {/* Interactive spark glow AI button */}
+            <button 
+              className="btn btn-primary"
+              onClick={() => setAiOpen(!aiOpen)}
+              style={{
+                background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+                boxShadow: '0 0 12px rgba(249, 115, 22, 0.4)',
+                fontWeight: '600',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                position: 'relative'
+              }}
+            >
+              <Sparkles size={16} />
+              <span>Trợ lý Pháp lý AI</span>
+              {/* Pulse notification dot */}
+              <span style={{
+                position: 'absolute',
+                top: '-4px',
+                right: '-4px',
+                width: '10px',
+                height: '10px',
+                background: '#10b981',
+                borderRadius: '50%',
+                border: '2px solid var(--bg-secondary)'
+              }}></span>
+            </button>
+          </div>
+        </header>
+
+        {/* Render View Components */}
+        <div style={{ flexGrow: 1, overflowY: 'auto' }}>
+          {activeTab === 'dashboard' && (
+            <Dashboard 
+              records={records} 
+              onSelectRecord={handleSelectRecord} 
+              setTab={setActiveTab} 
+            />
+          )}
+
+          {activeTab === 'list' && (
+            <RecordsList 
+              records={records} 
+              onSelectRecord={handleSelectRecord} 
+              setTab={setActiveTab} 
+            />
+          )}
+
+          {activeTab === 'create' && (
+            <IntakeForm 
+              onAddRecord={handleAddRecord} 
+              setTab={setActiveTab} 
+            />
+          )}
+
+          {activeTab === 'detail' && selectedRecord && (
+            <RecordDetail 
+              record={selectedRecord} 
+              onUpdateRecord={handleUpdateRecord} 
+              setTab={setActiveTab} 
+              onPrint={handlePrintRecord}
+            />
+          )}
+
+          {activeTab === 'print' && selectedRecord && (
+            <QuotePrint 
+              record={selectedRecord} 
+              onClose={() => setActiveTab('detail')} 
+            />
+          )}
+        </div>
+      </main>
+
+      {/* AI Assistant drawer aligned right (hidden on print) */}
+      <AiAssistant isOpen={aiOpen} onClose={() => setAiOpen(false)} />
+
+    </div>
+  );
+}
