@@ -15,6 +15,7 @@ export default function App() {
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('saigon_motor_auth'));
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Add new record
   const handleAddRecord = (newRecord) => {
@@ -55,12 +56,16 @@ export default function App() {
   if (!isAuthenticated) {
     return <IntroPortal onUnlock={handleUnlock} />;
   }
-
   return (
     <div className="app-wrapper">
-      
+      {/* Mobile Sidebar Overlay */}
+      <div 
+        className={`sidebar-overlay ${mobileMenuOpen ? 'active' : ''}`} 
+        onClick={() => setMobileMenuOpen(false)}
+      />
+
       {/* Sidebar Navigation */}
-      <aside className="sidebar no-print">
+      <aside className={`sidebar no-print ${mobileMenuOpen ? 'mobile-open' : ''}`}>
         {/* Brand Logo Section */}
         <div style={{ 
           padding: '16px 20px', 
@@ -89,7 +94,7 @@ export default function App() {
           <button 
             className={`btn ${activeTab === 'dashboard' ? 'btn-primary' : 'btn-secondary'}`} 
             style={{ justifyContent: 'flex-start', border: 'none', background: activeTab === 'dashboard' ? 'var(--brand-color)' : 'transparent', color: activeTab === 'dashboard' ? '#fff' : 'var(--text-secondary)' }}
-            onClick={() => setActiveTab('dashboard')}
+            onClick={() => { setActiveTab('dashboard'); setMobileMenuOpen(false); }}
           >
             <LayoutDashboard size={18} />
             <span>Dashboard Tổng Quan</span>
@@ -98,7 +103,7 @@ export default function App() {
           <button 
             className={`btn ${activeTab === 'list' || activeTab === 'detail' ? 'btn-primary' : 'btn-secondary'}`} 
             style={{ justifyContent: 'flex-start', border: 'none', background: (activeTab === 'list' || activeTab === 'detail') ? 'var(--brand-color)' : 'transparent', color: (activeTab === 'list' || activeTab === 'detail') ? '#fff' : 'var(--text-secondary)' }}
-            onClick={() => setActiveTab('list')}
+            onClick={() => { setActiveTab('list'); setMobileMenuOpen(false); }}
           >
             <FileText size={18} />
             <span>Danh Sách Hồ Sơ</span>
@@ -107,7 +112,7 @@ export default function App() {
           <button 
             className={`btn ${activeTab === 'create' ? 'btn-primary' : 'btn-secondary'}`} 
             style={{ justifyContent: 'flex-start', border: 'none', background: activeTab === 'create' ? 'var(--brand-color)' : 'transparent', color: activeTab === 'create' ? '#fff' : 'var(--text-secondary)' }}
-            onClick={() => setActiveTab('create')}
+            onClick={() => { setActiveTab('create'); setMobileMenuOpen(false); }}
           >
             <ClipboardPlus size={18} />
             <span>Tiếp Nhận Xe Mới</span>
@@ -125,7 +130,7 @@ export default function App() {
               alignItems: 'center',
               gap: '12px'
             }}
-            onClick={handleLogout}
+            onClick={() => { handleLogout(); setMobileMenuOpen(false); }}
           >
             <LogOut size={18} style={{ color: 'var(--risk-red)' }} />
             <span>Đăng Xuất (Khóa App)</span>
@@ -167,8 +172,16 @@ export default function App() {
           background: 'var(--bg-secondary)',
           flexShrink: 0
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '13px', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {/* Hamburger button visible only on mobile */}
+            <button 
+              className="btn btn-secondary mobile-menu-toggle" 
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              style={{ padding: '8px', border: 'none', background: 'transparent' }}
+            >
+              <Menu size={20} />
+            </button>
+            <span className="header-title" style={{ fontSize: '13px', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
               MÔI TRƯỜNG VẬN HÀNH NỘI BỘ
             </span>
           </div>
@@ -189,7 +202,7 @@ export default function App() {
               }}
             >
               <Sparkles size={16} />
-              <span>Trợ lý Pháp lý AI</span>
+              <span className="ai-btn-text">Trợ lý Pháp lý AI</span>
               {/* Pulse notification dot */}
               <span style={{
                 position: 'absolute',
@@ -205,7 +218,6 @@ export default function App() {
           </div>
         </header>
 
-        {/* Render View Components */}
         <div style={{ flexGrow: 1, overflowY: 'auto' }}>
           {activeTab === 'dashboard' && (
             <Dashboard 

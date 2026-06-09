@@ -499,3 +499,120 @@ p {
   opacity: 0.15;
 }
 
+/* --- MOBILE RESPONSIVE LAYOUT SYSTEM --- */
+
+/* Responsive helper grid classes */
+.grid-2-1 {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+}
+.grid-3-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.grid-2-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* Sidebar default state for desktop */
+.sidebar {
+  transition: transform var(--transition-normal);
+}
+
+.sidebar-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.mobile-menu-toggle {
+  display: none !important;
+}
+
+/* Media Query for Mobile & Tablets */
+@media (max-width: 768px) {
+  /* Toggle Sidebar visibility */
+  .sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    z-index: 1000;
+    width: 280px;
+    box-shadow: none;
+  }
+  
+  .sidebar.mobile-open {
+    transform: translateX(0);
+    box-shadow: 5px 0 25px rgba(0, 0, 0, 0.6);
+  }
+
+  .sidebar-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .mobile-menu-toggle {
+    display: inline-flex !important;
+    color: var(--text-primary);
+  }
+
+  /* Responsive helper grids collapse to 1 column */
+  .grid-2-1, .grid-3-col, .grid-2-col {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+
+  /* App Layout wraps vertically */
+  .app-wrapper {
+    flex-direction: column;
+    overflow: auto;
+  }
+
+  .main-content {
+    width: 100%;
+    height: auto;
+    overflow-y: visible;
+  }
+
+  /* Text & paddings adjustments for readability on small screens */
+  .header-title {
+    display: none !important; /* Hide operational text on mobile to save space */
+  }
+
+  .ai-btn-text {
+    display: none !important; /* Hide AI button text on mobile, just show icon */
+  }
+
+  .btn {
+    padding: 8px 12px !important;
+    font-size: 13px !important;
+  }
+
+  .card {
+    padding: 16px !important;
+  }
+
+  /* Wrap tables to scroll horizontally on small screens */
+  .main-content table {
+    min-width: 800px; /* Force minimum width to scroll nicely */
+  }
+
+  /* Intro Portal Lock screen responsive width */
+  .intro-card {
+    width: 92% !important;
+    max-width: 380px !important;
+    padding: 24px 16px !important;
+  }
+}
+

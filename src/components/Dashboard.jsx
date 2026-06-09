@@ -211,7 +211,7 @@ export default function Dashboard({ records, onSelectRecord, setTab }) {
       </div>
 
       {/* Main Stats Block */}
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px', alignItems: 'stretch' }}>
+      <div className="grid-2-1" style={{ gap: '20px', alignItems: 'stretch' }}>
         
         {/* Left Column: Financials & Alerts */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

@@ -300,7 +300,7 @@ export default function RecordDetail({ record, onUpdateRecord, setTab, onPrint }
       </div>
 
       {/* Main 2-Column Info Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px', alignItems: 'stretch' }}>
+      <div className="grid-2-1" style={{ gap: '20px', alignItems: 'stretch' }}>
         
         {/* Left Column: Vehicle Info & Documents */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -311,7 +311,7 @@ export default function RecordDetail({ record, onUpdateRecord, setTab, onPrint }
               Thông Tin Xe Cơ Giới
             </h3>
             
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', fontSize: '13px' }}>
+            <div className="grid-3-col" style={{ gap: '16px', fontSize: '13px' }}>
               <div>
                 <span style={{ color: 'var(--text-tertiary)' }}>Hãng xe / Dòng xe:</span>
                 <div style={{ fontWeight: '600', marginTop: '4px', fontSize: '14px' }}>
