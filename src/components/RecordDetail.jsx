@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ArrowLeft, CheckSquare, Square, Printer, Landmark, CreditCard, Shield, ShieldAlert, ShieldCheck, CheckCircle2, User, AlertCircle, FileImage, UploadCloud, X, Edit2, Save, Trash2, Plus, Calculator } from 'lucide-react';
 import { SERVICES } from '../data/mockData';
 
-export default function RecordDetail({ record, onUpdateRecord, setTab, onPrint }) {
+export default function RecordDetail({ record, onUpdateRecord, onDeleteRecord, setTab, onPrint }) {
   const [paymentInput, setPaymentInput] = useState('');
   const [newNote, setNewNote] = useState('');
   const [assignee, setAssignee] = useState(record.assignee);
@@ -24,6 +24,12 @@ export default function RecordDetail({ record, onUpdateRecord, setTab, onPrint }
     setActualRevenue(record.actualRevenue !== undefined ? record.actualRevenue : (record.paidAmount || record.priceQuote || 0));
     setActualCost(record.actualCost !== undefined ? record.actualCost : ((record.stateFee || 0) + (record.extraCosts || 0)));
   }, [record.id, record.status, record.actualRevenue, record.actualCost, record.paidAmount, record.priceQuote, record.stateFee, record.extraCosts]);
+
+  const handleDelete = () => {
+    if (window.confirm(`Bạn có chắc chắn muốn xóa hồ sơ ${record.id} của khách hàng ${record.customerName}? Hành động này sẽ xóa vĩnh viễn và không thể phục hồi.`)) {
+      onDeleteRecord(record.id);
+    }
+  };
 
   const handleOpenEditQuote = () => {
     // If selectedServices doesn't exist (legacy records), create a default one
@@ -189,9 +195,21 @@ export default function RecordDetail({ record, onUpdateRecord, setTab, onPrint }
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button className="btn btn-secondary" onClick={() => onPrint(record)}>
             <Printer size={16} /> Báo giá / Hóa đơn
+          </button>
+          
+          <button 
+            className="btn btn-secondary" 
+            onClick={handleDelete}
+            style={{ 
+              background: 'rgba(239, 68, 68, 0.08)', 
+              color: '#ef4444', 
+              borderColor: 'rgba(239, 68, 68, 0.2)' 
+            }}
+          >
+            <Trash2 size={16} /> Xóa hồ sơ
           </button>
           
           {/* Quick status change buttons */}

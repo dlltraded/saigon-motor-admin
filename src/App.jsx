@@ -31,6 +31,14 @@ export default function App() {
     setSelectedRecord(updatedRecord);
   };
 
+  // Delete record
+  const handleDeleteRecord = (recordId) => {
+    const updatedList = records.filter(r => r.id !== recordId);
+    setRecords(updatedList);
+    setSelectedRecord(null);
+    setActiveTab('list');
+  };
+
   // Select record for detail view
   const handleSelectRecord = (record) => {
     setSelectedRecord(record);
@@ -246,6 +254,7 @@ export default function App() {
             <RecordDetail 
               record={selectedRecord} 
               onUpdateRecord={handleUpdateRecord} 
+              onDeleteRecord={handleDeleteRecord}
               setTab={setActiveTab} 
               onPrint={handlePrintRecord}
             />
