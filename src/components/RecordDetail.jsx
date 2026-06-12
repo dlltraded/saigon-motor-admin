@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, CheckSquare, Square, Printer, Landmark, CreditCard, Shield, ShieldAlert, ShieldCheck, CheckCircle2, User, AlertCircle, FileImage, UploadCloud, X, Edit2, Save, Trash2, Plus, Calculator } from 'lucide-react';
-import { SERVICES } from '../data/mockData';
 
-export default function RecordDetail({ record, onUpdateRecord, onDeleteRecord, setTab, onPrint }) {
+
+export default function RecordDetail({ record, onUpdateRecord, onDeleteRecord, setTab, onPrint, services }) {
   const [paymentInput, setPaymentInput] = useState('');
   const [newNote, setNewNote] = useState('');
   const [assignee, setAssignee] = useState(record.assignee);
@@ -757,7 +757,7 @@ export default function RecordDetail({ record, onUpdateRecord, onDeleteRecord, s
                           alert("Dịch vụ này đã được chọn!");
                           return;
                         }
-                        const serviceDef = SERVICES.find(s => s.id === id);
+                        const serviceDef = services.find(s => s.id === id);
                         if (serviceDef) {
                           const categoryData = serviceDef.categories[record.vehicleType];
                           setEditedServices(prev => [
@@ -775,7 +775,7 @@ export default function RecordDetail({ record, onUpdateRecord, onDeleteRecord, s
                       style={{ height: '32px', fontSize: '12px', background: 'var(--bg-primary)' }}
                     >
                       <option value="">-- Thêm dịch vụ khác vào hồ sơ --</option>
-                      {SERVICES.filter(s => !editedServices.some(selected => selected.serviceId === s.id || selected.id === s.id)).map(s => (
+                      {services.filter(s => !editedServices.some(selected => selected.serviceId === s.id || selected.id === s.id)).map(s => (
                         <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </select>
@@ -834,7 +834,7 @@ export default function RecordDetail({ record, onUpdateRecord, onDeleteRecord, s
                       const checklistSet = new Set();
                       
                       editedServices.forEach(s => {
-                        const serviceDef = SERVICES.find(def => def.id === (s.serviceId || s.id));
+                        const serviceDef = services.find(def => def.id === (s.serviceId || s.id));
                         if (serviceDef && serviceDef.checklist) {
                           serviceDef.checklist.forEach(item => {
                             if (!checklistSet.has(item)) {

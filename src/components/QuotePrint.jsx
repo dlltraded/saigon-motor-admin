@@ -215,13 +215,7 @@ export default function QuotePrint({ record, onClose }) {
         </div>
 
         {/* Signatures */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '20px', fontSize: '14px' }}>
-          <div style={{ textAlign: 'center', width: '45%' }}>
-            <div style={{ fontWeight: 'bold' }}>ĐẠI DIỆN KHÁCH HÀNG</div>
-            <div style={{ fontSize: '11px', fontStyle: 'italic', marginBottom: '60px' }}>(Ký, ghi rõ họ tên)</div>
-            <div style={{ fontWeight: 'bold', color: '#666' }}>{record.customerName}</div>
-          </div>
-          
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px', fontSize: '14px' }}>
           <div style={{ textAlign: 'center', width: '45%' }}>
             <div style={{ fontWeight: 'bold' }}>ĐẠI DIỆN CÔNG TY OTO XE MÁY 368</div>
             <div style={{ fontSize: '11px', fontStyle: 'italic', marginBottom: '60px' }}>(Ký, đóng dấu bản quyền)</div>

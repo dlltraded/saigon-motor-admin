@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { SERVICES } from '../data/mockData';
+
 import { ShieldCheck, ShieldAlert, Shield, ArrowLeft, Calculator, Sparkles, CheckCircle } from 'lucide-react';
 
-export default function IntakeForm({ onAddRecord, setTab }) {
+export default function IntakeForm({ onAddRecord, setTab, services }) {
   // Customer Info
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -50,7 +50,7 @@ export default function IntakeForm({ onAddRecord, setTab }) {
   useEffect(() => {
     setSelectedServices(prev => 
       prev.map(item => {
-        const serviceDef = SERVICES.find(s => s.id === item.id);
+        const serviceDef = services.find(s => s.id === item.id);
         if (serviceDef) {
           const categoryData = serviceDef.categories[vehicleType];
           return {
@@ -123,7 +123,7 @@ export default function IntakeForm({ onAddRecord, setTab }) {
       alert("Dịch vụ này đã được chọn!");
       return;
     }
-    const serviceDef = SERVICES.find(s => s.id === id);
+    const serviceDef = services.find(s => s.id === id);
     if (serviceDef) {
       const categoryData = serviceDef.categories[vehicleType];
       setSelectedServices(prev => [
@@ -200,7 +200,7 @@ export default function IntakeForm({ onAddRecord, setTab }) {
     const checklistSet = new Set();
     
     selectedServices.forEach(s => {
-      const serviceDef = SERVICES.find(def => def.id === s.id);
+      const serviceDef = services.find(def => def.id === s.id);
       if (serviceDef && serviceDef.checklist) {
         serviceDef.checklist.forEach(item => {
           if (!checklistSet.has(item)) {
@@ -515,7 +515,7 @@ export default function IntakeForm({ onAddRecord, setTab }) {
                 </div>
               ) : (
                 selectedServices.map((service) => {
-                  const serviceDef = SERVICES.find(s => s.id === service.id);
+                  const serviceDef = services.find(s => s.id === service.id);
                   const defaultFee = serviceDef?.categories[vehicleType]?.serviceFee || 0;
                   
                   return (
@@ -629,7 +629,7 @@ export default function IntakeForm({ onAddRecord, setTab }) {
                   style={{ height: '34px', fontSize: '13px', background: 'var(--bg-primary)' }}
                 >
                   <option value="">-- Chọn dịch vụ để thêm vào hồ sơ --</option>
-                  {SERVICES.filter(s => !selectedServices.some(selected => selected.id === s.id)).map(s => (
+                  {services.filter(s => !selectedServices.some(selected => selected.id === s.id)).map(s => (
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </select>

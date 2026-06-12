@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { INITIAL_RECORDS } from './data/mockData';
+import React, { useState, useEffect } from 'react';
+import { INITIAL_RECORDS, SERVICES as INITIAL_SERVICES } from './data/mockData';
 import Dashboard from './components/Dashboard';
 import IntakeForm from './components/IntakeForm';
 import RecordsList from './components/RecordsList';
@@ -7,17 +7,44 @@ import RecordDetail from './components/RecordDetail';
 import AiAssistant from './components/AiAssistant';
 import QuotePrint from './components/QuotePrint';
 import IntroPortal from './components/IntroPortal';
-import { LayoutDashboard, FileText, ClipboardPlus, Sparkles, HelpCircle, Shield, ChevronRight, Menu, LogOut } from 'lucide-react';
+import ServiceManager from './components/ServiceManager';
+import { LayoutDashboard, FileText, ClipboardPlus, Sparkles, Shield, Menu, LogOut, Settings } from 'lucide-react';
 
 export default function App() {
   const [records, setRecords] = useState(INITIAL_RECORDS);
-  const [activeTab, setActiveTab] = useState('dashboard'); // dashboard, list, create, detail, print
+  const [activeTab, setActiveTab] = useState('dashboard'); // dashboard, list, create, detail, print, services
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('saigon_motor_auth'));
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Add new record
+  const [services, setServices] = useState(() => {
+    const saved = localStorage.getItem('saigon_motor_services');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        return INITIAL_SERVICES;
+      }
+    }
+    return INITIAL_SERVICES;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('saigon_motor_services', JSON.stringify(services));
+  }, [services]);
+
+  const handleAddService = (newService) => {
+    setServices([...services, newService]);
+  };
+
+  const handleUpdateService = (updatedService) => {
+    setServices(services.map(s => s.id === updatedService.id ? updatedService : s));
+  };
+
+  const handleDeleteService = (serviceId) => {
+    setServices(services.filter(s => s.id !== serviceId));
+  };
   const handleAddRecord = (newRecord) => {
     setRecords([newRecord, ...records]);
     setSelectedRecord(newRecord);
@@ -124,6 +151,15 @@ export default function App() {
           >
             <ClipboardPlus size={18} />
             <span>Tiếp Nhận Xe Mới</span>
+          </button>
+
+          <button 
+            className={`btn ${activeTab === 'services' ? 'btn-primary' : 'btn-secondary'}`} 
+            style={{ justifyContent: 'flex-start', border: 'none', background: activeTab === 'services' ? 'var(--brand-color)' : 'transparent', color: activeTab === 'services' ? '#fff' : 'var(--text-secondary)' }}
+            onClick={() => { setActiveTab('services'); setMobileMenuOpen(false); }}
+          >
+            <Settings size={18} />
+            <span>Quản lý Dịch vụ</span>
           </button>
 
           <button 
@@ -246,7 +282,8 @@ export default function App() {
           {activeTab === 'create' && (
             <IntakeForm 
               onAddRecord={handleAddRecord} 
-              setTab={setActiveTab} 
+              setTab={setActiveTab}
+              services={services} 
             />
           )}
 
@@ -257,6 +294,16 @@ export default function App() {
               onDeleteRecord={handleDeleteRecord}
               setTab={setActiveTab} 
               onPrint={handlePrintRecord}
+              services={services}
+            />
+          )}
+
+          {activeTab === 'services' && (
+            <ServiceManager 
+              services={services}
+              onAddService={handleAddService}
+              onUpdateService={handleUpdateService}
+              onDeleteService={handleDeleteService}
             />
           )}
 
@@ -270,7 +317,7 @@ export default function App() {
       </main>
 
       {/* AI Assistant drawer aligned right (hidden on print) */}
-      <AiAssistant isOpen={aiOpen} onClose={() => setAiOpen(false)} />
+      <AiAssistant isOpen={aiOpen} onClose={() => setAiOpen(false)} services={services} />
 
     </div>
   );

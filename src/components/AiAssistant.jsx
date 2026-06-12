@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, Sparkles, MessageSquare, ShieldAlert, BookOpen, X, HelpCircle } from 'lucide-react';
-import { SERVICES } from '../data/mockData';
+
 
 const removeVietnameseTones = (str) => {
   if (!str) return '';
@@ -169,7 +169,7 @@ const getSmartResponse = (query) => {
   return fallbackAnswer;
 };
 
-export default function AiAssistant({ isOpen, onClose }) {
+export default function AiAssistant({ isOpen, onClose, services }) {
   const [messages, setMessages] = useState([
     {
       sender: 'ai',
