@@ -22,15 +22,7 @@ export default function IntakeForm({ onAddRecord, setTab }) {
   const [frameNo, setFrameNo] = useState('');
 
   // Service Selection
-  const [selectedServices, setSelectedServices] = useState([
-    {
-      id: SERVICES[0].id,
-      name: SERVICES[0].name,
-      unitPrice: SERVICES[0].categories['Ô tô']?.serviceFee || 0,
-      quantity: 1,
-      stateFeeDescription: SERVICES[0].categories['Ô tô']?.stateFee || ''
-    }
-  ]);
+  const [selectedServices, setSelectedServices] = useState([]);
   
   // Custom Pricing
   const [stateFee, setStateFee] = useState(0);
@@ -39,6 +31,10 @@ export default function IntakeForm({ onAddRecord, setTab }) {
   const [discount, setDiscount] = useState(0);
   const [paidAmount, setPaidAmount] = useState(0);
   const [notes, setNotes] = useState('');
+  
+  // Custom Service input states
+  const [customServiceName, setCustomServiceName] = useState('');
+  const [customServicePrice, setCustomServicePrice] = useState('');
 
   // Risk Assessment Questions
   const [hasCavet, setHasCavet] = useState('yes'); // yes, no
@@ -143,12 +139,27 @@ export default function IntakeForm({ onAddRecord, setTab }) {
     }
   };
 
-  // Remove service from selection list
-  const handleRemoveService = (id) => {
-    if (selectedServices.length <= 1) {
-      alert("Phải có ít nhất một dịch vụ trong hồ sơ.");
+  // Add custom service (custom name + price)
+  const handleAddCustomService = () => {
+    if (!customServiceName.trim()) {
+      alert("Vui lòng nhập tên dịch vụ tùy chỉnh!");
       return;
     }
+    const price = parseFloat(customServicePrice) || 0;
+    const newCustomService = {
+      id: 'custom_' + Date.now(),
+      name: customServiceName.trim(),
+      unitPrice: price,
+      quantity: 1,
+      stateFeeDescription: 'Dịch vụ tự chọn'
+    };
+    setSelectedServices(prev => [...prev, newCustomService]);
+    setCustomServiceName('');
+    setCustomServicePrice('');
+  };
+
+  // Remove service from selection list
+  const handleRemoveService = (id) => {
     setSelectedServices(prev => prev.filter(s => s.id !== id));
   };
 
@@ -179,6 +190,11 @@ export default function IntakeForm({ onAddRecord, setTab }) {
   const handleSubmit = (e) => {
     e.preventDefault();
 
+    if (selectedServices.length === 0) {
+      alert("Vui lòng chọn hoặc tự nhập ít nhất một dịch vụ cho hồ sơ!");
+      return;
+    }
+
     // Build default checklist combined from all selected services
     const combinedChecklist = [];
     const checklistSet = new Set();
@@ -192,6 +208,17 @@ export default function IntakeForm({ onAddRecord, setTab }) {
             combinedChecklist.push({
               label: item,
               checked: item === "CCCD bên bán & bên mua" || item === "CCCD chủ sở hữu" || item === "Hợp đồng mua bán công chứng" ? true : false
+            });
+          }
+        });
+      } else {
+        // Default baseline checklist items for custom services
+        ["Cà vẹt / Giấy đăng ký xe", "CCCD chủ xe / khách hàng"].forEach(item => {
+          if (!checklistSet.has(item)) {
+            checklistSet.add(item);
+            combinedChecklist.push({
+              label: item,
+              checked: false
             });
           }
         });
@@ -474,77 +501,95 @@ export default function IntakeForm({ onAddRecord, setTab }) {
             </label>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
-              {selectedServices.map((service) => {
-                const serviceDef = SERVICES.find(s => s.id === service.id);
-                const defaultFee = serviceDef?.categories[vehicleType]?.serviceFee || 0;
-                
-                return (
-                  <div 
-                    key={service.id} 
-                    style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: '16px', 
-                      background: 'var(--bg-primary)', 
-                      padding: '16px', 
-                      borderRadius: '8px', 
-                      border: '1px solid var(--border-color)',
-                      flexWrap: 'wrap',
-                      position: 'relative'
-                    }}
-                  >
-                    {/* Service Name */}
-                    <div style={{ flex: '2 1 250px' }}>
-                      <div style={{ fontWeight: '600', fontSize: '14px', color: 'var(--text-primary)' }}>{service.name}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginTop: '4px' }}>
-                        {serviceDef?.description}
+              {selectedServices.length === 0 ? (
+                <div style={{ 
+                  padding: '24px', 
+                  textAlign: 'center', 
+                  background: 'var(--bg-secondary)', 
+                  border: '1.5px dashed var(--border-color)', 
+                  borderRadius: '8px', 
+                  color: 'var(--text-tertiary)',
+                  fontSize: '13px' 
+                }}>
+                  Chưa chọn dịch vụ nào. Vui lòng chọn dịch vụ sẵn có bên dưới hoặc tự nhập dịch vụ tùy chỉnh.
+                </div>
+              ) : (
+                selectedServices.map((service) => {
+                  const serviceDef = SERVICES.find(s => s.id === service.id);
+                  const defaultFee = serviceDef?.categories[vehicleType]?.serviceFee || 0;
+                  
+                  return (
+                    <div 
+                      key={service.id} 
+                      style={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: '16px', 
+                        background: 'var(--bg-primary)', 
+                        padding: '16px', 
+                        borderRadius: '8px', 
+                        border: '1px solid var(--border-color)',
+                        flexWrap: 'wrap',
+                        position: 'relative'
+                      }}
+                    >
+                      {/* Service Name */}
+                      <div style={{ flex: '2 1 250px' }}>
+                        <div style={{ fontWeight: '600', fontSize: '14px', color: 'var(--text-primary)' }}>{service.name}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginTop: '4px' }}>
+                          {serviceDef ? serviceDef.description : 'Dịch vụ tự chọn / tùy chỉnh'}
+                        </div>
                       </div>
-                    </div>
 
-                    {/* Unit Price (Editable) */}
-                    <div style={{ flex: '1 1 140px' }}>
-                      <label style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: '4px', fontWeight: '500' }}>
-                        Đơn giá dịch vụ (VNĐ)
-                      </label>
-                      <input 
-                        type="number" 
-                        className="form-control" 
-                        value={service.unitPrice} 
-                        onChange={e => handleUpdateServicePrice(service.id, parseFloat(e.target.value) || 0)} 
-                        style={{ height: '34px', fontSize: '13px' }}
-                      />
-                      <span style={{ fontSize: '10px', color: 'var(--text-tertiary)' }}>
-                        Mặc định: {defaultFee.toLocaleString('vi-VN')} đ
-                      </span>
-                    </div>
-
-                    {/* Quantity (Editable) */}
-                    <div style={{ width: '90px' }}>
-                      <label style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: '4px', fontWeight: '500' }}>
-                        Số lượng xe
-                      </label>
-                      <input 
-                        type="number" 
-                        className="form-control" 
-                        min={1} 
-                        value={service.quantity} 
-                        onChange={e => handleUpdateServiceQuantity(service.id, parseInt(e.target.value) || 1)} 
-                        style={{ height: '34px', fontSize: '13px', textAlign: 'center' }}
-                      />
-                    </div>
-
-                    {/* Subtotal */}
-                    <div style={{ width: '120px', textAlign: 'right' }}>
-                      <label style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: '4px', fontWeight: '500' }}>
-                        Thành tiền
-                      </label>
-                      <div style={{ fontWeight: '700', fontSize: '14px', color: 'var(--brand-color)', height: '34px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-                        {(service.unitPrice * service.quantity).toLocaleString('vi-VN')} đ
+                      {/* Unit Price (Editable) */}
+                      <div style={{ flex: '1 1 140px' }}>
+                        <label style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: '4px', fontWeight: '500' }}>
+                          Đơn giá dịch vụ (VNĐ)
+                        </label>
+                        <input 
+                          type="number" 
+                          className="form-control" 
+                          value={service.unitPrice} 
+                          onChange={e => handleUpdateServicePrice(service.id, parseFloat(e.target.value) || 0)} 
+                          style={{ height: '34px', fontSize: '13px' }}
+                        />
+                        {serviceDef ? (
+                          <span style={{ fontSize: '10px', color: 'var(--text-tertiary)' }}>
+                            Mặc định: {defaultFee.toLocaleString('vi-VN')} đ
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: '10px', color: 'var(--risk-green)', fontWeight: '500' }}>
+                            Dịch vụ tùy chỉnh
+                          </span>
+                        )}
                       </div>
-                    </div>
 
-                    {/* Delete button */}
-                    {selectedServices.length > 1 && (
+                      {/* Quantity (Editable) */}
+                      <div style={{ width: '90px' }}>
+                        <label style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: '4px', fontWeight: '500' }}>
+                          Số lượng xe
+                        </label>
+                        <input 
+                          type="number" 
+                          className="form-control" 
+                          min={1} 
+                          value={service.quantity} 
+                          onChange={e => handleUpdateServiceQuantity(service.id, parseInt(e.target.value) || 1)} 
+                          style={{ height: '34px', fontSize: '13px', textAlign: 'center' }}
+                        />
+                      </div>
+
+                      {/* Subtotal */}
+                      <div style={{ width: '120px', textAlign: 'right' }}>
+                        <label style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: '4px', fontWeight: '500' }}>
+                          Thành tiền
+                        </label>
+                        <div style={{ fontWeight: '700', fontSize: '14px', color: 'var(--brand-color)', height: '34px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                          {(service.unitPrice * service.quantity).toLocaleString('vi-VN')} đ
+                        </div>
+                      </div>
+
+                      {/* Delete button */}
                       <button 
                         type="button" 
                         className="btn btn-secondary" 
@@ -561,31 +606,62 @@ export default function IntakeForm({ onAddRecord, setTab }) {
                       >
                         Xóa
                       </button>
-                    )}
-                  </div>
-                );
-              })}
+                    </div>
+                  );
+                })
+              )}
             </div>
 
-            {/* Dropdown to add another service */}
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'center', maxWidth: '500px', background: 'var(--bg-secondary)', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '13px', color: 'var(--text-secondary)', whiteSpace: 'nowrap', fontWeight: '500' }}>
-                Thêm dịch vụ khác:
-              </span>
-              <select 
-                className="form-control" 
-                value="" 
-                onChange={e => {
-                  handleAddService(e.target.value);
-                  e.target.value = "";
-                }}
-                style={{ height: '34px', fontSize: '13px', background: 'var(--bg-primary)' }}
-              >
-                <option value="">-- Chọn dịch vụ để thêm vào hồ sơ --</option>
-                {SERVICES.filter(s => !selectedServices.some(selected => selected.id === s.id)).map(s => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
+            {/* Selection and Custom additions controls */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'stretch', marginTop: '16px' }}>
+              {/* Dropdown to add another service */}
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flex: '1 1 300px', background: 'var(--bg-secondary)', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
+                <span style={{ fontSize: '13px', color: 'var(--text-secondary)', whiteSpace: 'nowrap', fontWeight: '500' }}>
+                  Thêm dịch vụ sẵn có:
+                </span>
+                <select 
+                  className="form-control" 
+                  value="" 
+                  onChange={e => {
+                    handleAddService(e.target.value);
+                    e.target.value = "";
+                  }}
+                  style={{ height: '34px', fontSize: '13px', background: 'var(--bg-primary)' }}
+                >
+                  <option value="">-- Chọn dịch vụ để thêm vào hồ sơ --</option>
+                  {SERVICES.filter(s => !selectedServices.some(selected => selected.id === s.id)).map(s => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Custom service inputs */}
+              <div style={{ display: 'flex', gap: '10px', flex: '2 1 400px', background: 'var(--bg-secondary)', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', flexWrap: 'wrap', alignItems: 'center' }}>
+                <input 
+                  type="text" 
+                  className="form-control" 
+                  placeholder="Tên dịch vụ tự đặt..." 
+                  value={customServiceName} 
+                  onChange={e => setCustomServiceName(e.target.value)} 
+                  style={{ height: '34px', fontSize: '13px', flex: '2 1 180px', background: 'var(--bg-primary)' }}
+                />
+                <input 
+                  type="number" 
+                  className="form-control" 
+                  placeholder="Giá tự định (đ)..." 
+                  value={customServicePrice} 
+                  onChange={e => setCustomServicePrice(e.target.value)} 
+                  style={{ height: '34px', fontSize: '13px', flex: '1 1 100px', background: 'var(--bg-primary)' }}
+                />
+                <button 
+                  type="button" 
+                  className="btn btn-primary" 
+                  onClick={handleAddCustomService}
+                  style={{ height: '34px', fontSize: '12px', background: 'var(--brand-color)', border: 'none', whiteSpace: 'nowrap', padding: '0 16px' }}
+                >
+                  + Thêm tự đặt
+                </button>
+              </div>
             </div>
           </div>
 
