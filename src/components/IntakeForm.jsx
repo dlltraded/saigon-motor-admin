@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { extractVehicleInfoFromImage } from '../lib/geminiClient';
+import { extractVehicleInfoFromImage, estimateVehiclePrice } from '../lib/geminiClient';
 
 import { ShieldCheck, ShieldAlert, Shield, ArrowLeft, Calculator, Sparkles, CheckCircle, Upload, Loader2 } from 'lucide-react';
 
@@ -21,6 +21,7 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
   const [plateNumber, setPlateNumber] = useState('');
   const [ownersCount, setOwnersCount] = useState(1);
   const [year, setYear] = useState(2022);
+  const [origin, setOrigin] = useState('Việt Nam');
   const [capacity, setCapacity] = useState('');
   const [color, setColor] = useState('');
   const [engineNo, setEngineNo] = useState('');
@@ -59,6 +60,8 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
   // OCR AI States
   const [isOcrLoading, setIsOcrLoading] = useState(false);
   const [ocrError, setOcrError] = useState('');
+  const [isPricingLoading, setIsPricingLoading] = useState(false);
+  const [pricingError, setPricingError] = useState('');
   const [vehicleCondition, setVehicleCondition] = useState('Xe cũ');
   const [taxVehicleType, setTaxVehicleType] = useState('oto_duoi_9_cho'); // oto_duoi_9_cho, oto_ban_tai, oto_tai, xe_may // Xe mới, Xe cũ
 
@@ -233,6 +236,28 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
 
   // Calculated totals
   
+  
+  const handleAiPricing = async () => {
+    if (!brand || !model || !year) {
+      setPricingError('Vui lòng nhập Hãng xe, Dòng xe và Năm SX!');
+      return;
+    }
+    setIsPricingLoading(true);
+    setPricingError('');
+    try {
+      const data = await estimateVehiclePrice(brand, model, year, origin);
+      if (data.found && data.price) {
+        setNewCarReferencePrice(data.price.toString());
+      } else {
+        setPricingError('Không tìm thấy dữ liệu giá cho dòng xe này.');
+      }
+    } catch (err) {
+      setPricingError('Lỗi kết nối AI: ' + err.message);
+    } finally {
+      setIsPricingLoading(false);
+    }
+  };
+
   const handleOcrUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -370,7 +395,7 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
         engineNo: engineNo.toUpperCase() || 'CHƯA CẬP NHẬT',
         frameNo: frameNo.toUpperCase() || 'CHƯA CẬP NHẬT',
         year: parseInt(year),
-        origin: vehicleType === 'Ô tô' ? 'Việt Nam' : 'Liên doanh',
+        origin: origin,
         capacity,
         color,
         registeredAt: `${year}-01-01`,

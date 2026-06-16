@@ -56,3 +56,40 @@ Cấu trúc JSON cần trả về chính xác như sau (nếu không thấy trư
     throw error;
   }
 }
+
+export async function estimateVehiclePrice(brand, model, year, origin) {
+  try {
+    const genModel = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
+    const prompt = `Bạn là chuyên gia định giá ô tô, xe máy tại Việt Nam.
+
+Cần tìm giá niêm yết (giá lúc mua mới) của chiếc xe sau:
+- Hãng xe: ${brand}
+- Dòng xe: ${model}
+- Năm sản xuất: ${year}
+- Nguồn gốc: ${origin}
+
+Hãy ước lượng giá niêm yết (hoặc giá bareme tính thuế) của chiếc xe này trên thị trường Việt Nam vào thời điểm ra mắt.
+
+Trả về DUY NHẤT một object JSON với định dạng sau (không giải thích thêm):
+{
+  "found": true hoặc false,
+  "price": 500000000 (số tiền VNĐ ước tính, viết liền không dấu phẩy),
+  "reasoning": "Dựa theo giá niêm yết của bản tiêu chuẩn..."
+}
+`;
+
+    const result = await genModel.generateContent(prompt);
+    const response = await result.response;
+    const text = response.text();
+
+    let jsonStr = text.trim();
+    if (jsonStr.startsWith('```json')) jsonStr = jsonStr.substring(7);
+    if (jsonStr.startsWith('```')) jsonStr = jsonStr.substring(3);
+    if (jsonStr.endsWith('```')) jsonStr = jsonStr.substring(0, jsonStr.length - 3);
+
+    return JSON.parse(jsonStr.trim());
+  } catch (error) {
+    console.error("Lỗi khi định giá xe qua Gemini:", error);
+    throw error;
+  }
+}
