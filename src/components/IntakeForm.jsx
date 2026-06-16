@@ -303,7 +303,7 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
     } else {
       // Xe cũ: Tỷ lệ chất lượng còn lại * Thuế suất xe cũ
       const currentYear = new Date().getFullYear();
-      const usedYears = currentYear - parseInt(year);
+      const usedYears = currentYear - parseInt(year) + 1; // Theo luật: Năm sản xuất tính là năm thứ 1
       let qualityPercent = 20;
 
       if (usedYears <= 1) qualityPercent = 90;
@@ -954,7 +954,7 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
                 {vehicleCondition === 'Xe cũ' ? (
                   <>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span>Tỷ lệ chất lượng còn lại ({new Date().getFullYear()} - {year}):</span>
+                      <span>Tỷ lệ chất lượng còn lại (Sử dụng {new Date().getFullYear() - parseInt(year) + 1} năm):</span>
                       <strong>{remainingQualityPercent}%</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
