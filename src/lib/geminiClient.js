@@ -62,11 +62,9 @@ export async function estimateVehiclePrice(brand, model, year, origin) {
     const genModel = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
     const prompt = `Bạn là chuyên gia định giá ô tô, xe máy tại Việt Nam.
 
-Cần tìm giá niêm yết (giá lúc mua mới) của chiếc xe sau:
+Cần tìm giá niêm yết (giá lúc mua mới) chung nhất của dòng xe sau:
 - Hãng xe: ${brand}
 - Dòng xe: ${model}
-- Năm sản xuất: ${year}
-- Nguồn gốc: ${origin}
 
 Hãy ước lượng giá niêm yết (hoặc giá bareme tính thuế) của chiếc xe này trên thị trường Việt Nam vào thời điểm ra mắt.
 
