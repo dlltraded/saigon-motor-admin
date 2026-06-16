@@ -602,6 +602,14 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
               <input type="number" className="form-control" value={year} onChange={e => setYear(e.target.value)} />
             </div>
             <div className="form-group">
+              <label className="form-label">Nguồn gốc</label>
+              <select className="form-control" value={origin} onChange={e => setOrigin(e.target.value)}>
+                <option value="Việt Nam">Lắp ráp trong nước</option>
+                <option value="Nhập khẩu">Nhập khẩu nguyên chiếc</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+            <div className="form-group">
               <label className="form-label">Số đời chủ đã qua</label>
               <input type="number" className="form-control" min={1} value={ownersCount} onChange={e => setOwnersCount(parseInt(e.target.value) || 1)} />
             </div>
@@ -928,8 +936,15 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
                 </select>
               </div>
               <div className="form-group" style={{ margin: 0, flex: 1.5 }}>
-                <label className="form-label" style={{ fontSize: '12px' }}>Giá trị (VNĐ)</label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                  <label className="form-label" style={{ fontSize: '12px', margin: 0 }}>Giá trị (VNĐ)</label>
+                  <button type="button" onClick={handleAiPricing} disabled={isPricingLoading} style={{ background: 'none', border: 'none', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', fontSize: '12px', fontWeight: 600, padding: 0 }}>
+                    {isPricingLoading ? <span style={{ animation: 'spin 2s linear infinite' }}>⏳</span> : <span>✨</span>}
+                    AI Định giá
+                  </button>
+                </div>
                 <input type="number" className="form-control" value={newCarReferencePrice} onChange={e => setNewCarReferencePrice(e.target.value)} placeholder="VD: 500000000" />
+                {pricingError && <span style={{ color: 'var(--risk-red)', fontSize: '11px', marginTop: '4px', display: 'block' }}>{pricingError}</span>}
               </div>
               <button type="button" className="btn btn-secondary" onClick={handleCalculateTax}>Tính Toán</button>
             </div>
