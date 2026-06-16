@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { INITIAL_RECORDS, SERVICES as INITIAL_SERVICES } from './data/mockData';
+import { supabase } from './lib/supabaseClient';
 import Dashboard from './components/Dashboard';
 import IntakeForm from './components/IntakeForm';
 import RecordsList from './components/RecordsList';
@@ -10,52 +11,156 @@ import IntroPortal from './components/IntroPortal';
 import ServiceManager from './components/ServiceManager';
 import { LayoutDashboard, FileText, ClipboardPlus, Sparkles, Shield, Menu, LogOut, Settings } from 'lucide-react';
 
+
+
+const mapDbToRecord = (dbRow) => {
+  return {
+    ...dbRow,
+    id: dbRow.record_id,
+    vehicleInfo: dbRow.vehicle_info || {},
+    selectedServices: dbRow.selected_services || [],
+    serviceFee: Number(dbRow.service_fee),
+    stateFee: Number(dbRow.state_fee),
+    paidAmount: Number(dbRow.paid_amount),
+    priceQuote: Number(dbRow.price_quote),
+    customerName: dbRow.customer_name,
+    customerType: dbRow.customer_type,
+    companyName: dbRow.company_name,
+    taxCode: dbRow.tax_code,
+    vehicleType: dbRow.vehicle_type,
+    vehicleCount: dbRow.vehicle_count,
+    riskLevel: dbRow.risk_level,
+    createdAt: dbRow.created_at ? new Date(dbRow.created_at).toLocaleDateString('vi-VN') : '',
+    checklist: dbRow.checklist || [],
+    documents: dbRow.documents || []
+  };
+};
+
+const mapRecordToDb = (rec) => {
+  return {
+    record_id: rec.id,
+    customer_type: rec.customerType || 'Cá nhân',
+    customer_name: rec.customerName,
+    phone: rec.phone,
+    company_name: rec.companyName,
+    tax_code: rec.taxCode,
+    vehicle_type: rec.vehicleType,
+    vehicle_count: rec.vehicleCount || 1,
+    vehicle_info: rec.vehicleInfo || {},
+    selected_services: rec.selectedServices || [],
+    service_fee: rec.serviceFee || 0,
+    state_fee: rec.stateFee || 0,
+    paid_amount: rec.paidAmount || 0,
+    price_quote: rec.priceQuote || 0,
+    checklist: rec.checklist || [],
+    documents: rec.documents || [],
+    status: rec.status || 'Chờ xử lý',
+    risk_level: rec.riskLevel || 'Xanh'
+  };
+};
+
 export default function App() {
-  const [records, setRecords] = useState(INITIAL_RECORDS);
   const [activeTab, setActiveTab] = useState('dashboard'); // dashboard, list, create, detail, print, services
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('saigon_motor_auth'));
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [services, setServices] = useState(() => {
-    const saved = localStorage.getItem('saigon_motor_services');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        return INITIAL_SERVICES;
-      }
-    }
-    return INITIAL_SERVICES;
-  });
+  const [records, setRecords] = useState([]);
+  const [isLoadingRecords, setIsLoadingRecords] = useState(true);
 
   useEffect(() => {
-    localStorage.setItem('saigon_motor_services', JSON.stringify(services));
-  }, [services]);
+    if (isAuthenticated) {
+      fetchRecords();
+      fetchServices();
+    }
+  }, [isAuthenticated]);
 
-  const handleAddService = (newService) => {
+  const fetchRecords = async () => {
+    setIsLoadingRecords(true);
+    try {
+      const { data, error } = await supabase
+        .from('intake_records')
+        .select('*')
+        .order('created_at', { ascending: false });
+        
+      if (error) {
+        console.error('Error fetching records:', error);
+        setRecords(INITIAL_RECORDS); // Fallback to mock if db fails
+      } else {
+        setRecords(data.map(mapDbToRecord));
+      }
+    } catch (e) {
+      console.error(e);
+      setRecords(INITIAL_RECORDS);
+    } finally {
+      setIsLoadingRecords(false);
+    }
+  };
+
+  const [services, setServices] = useState([]);
+  const [isLoadingServices, setIsLoadingServices] = useState(true);
+
+  const fetchServices = async () => {
+    setIsLoadingServices(true);
+    try {
+      const { data, error } = await supabase
+        .from('services_catalog')
+        .select('*')
+        .order('created_at', { ascending: true });
+        
+      if (error) {
+        console.error('Error fetching services:', error);
+        setServices(INITIAL_SERVICES);
+      } else {
+        setServices(data);
+      }
+    } catch (e) {
+      console.error(e);
+      setServices(INITIAL_SERVICES);
+    } finally {
+      setIsLoadingServices(false);
+    }
+  };
+
+  const handleAddService = async (newService) => {
     setServices([...services, newService]);
+    const { error } = await supabase.from('services_catalog').insert(newService);
+    if (error) alert("Lỗi khi lưu Dịch vụ lên DB: " + error.message);
   };
 
-  const handleUpdateService = (updatedService) => {
+  const handleUpdateService = async (updatedService) => {
     setServices(services.map(s => s.id === updatedService.id ? updatedService : s));
+    const { error } = await supabase.from('services_catalog').update(updatedService).eq('id', updatedService.id);
+    if (error) alert("Lỗi khi cập nhật Dịch vụ lên DB: " + error.message);
   };
 
-  const handleDeleteService = (serviceId) => {
+  const handleDeleteService = async (serviceId) => {
     setServices(services.filter(s => s.id !== serviceId));
+    const { error } = await supabase.from('services_catalog').delete().eq('id', serviceId);
+    if (error) alert("Lỗi khi xóa Dịch vụ trên DB: " + error.message);
   };
-  const handleAddRecord = (newRecord) => {
+  const handleAddRecord = async (newRecord) => {
     setRecords([newRecord, ...records]);
     setSelectedRecord(newRecord);
     setActiveTab('detail');
+
+    const { error } = await supabase.from('intake_records').insert(mapRecordToDb(newRecord));
+    if (error) {
+      alert("Lỗi lưu DB: " + error.message);
+    }
   };
 
   // Update existing record
-  const handleUpdateRecord = (updatedRecord) => {
+  const handleUpdateRecord = async (updatedRecord) => {
     const updatedList = records.map(r => r.id === updatedRecord.id ? updatedRecord : r);
     setRecords(updatedList);
     setSelectedRecord(updatedRecord);
+
+    const { error } = await supabase.from('intake_records').update(mapRecordToDb(updatedRecord)).eq('record_id', updatedRecord.id);
+    if (error) {
+      alert("Lỗi cập nhật DB: " + error.message);
+    }
   };
 
   // Delete record

@@ -333,7 +333,7 @@ export default function RecordDetail({ record, onUpdateRecord, onDeleteRecord, s
               <div>
                 <span style={{ color: 'var(--text-tertiary)' }}>Hãng xe / Dòng xe:</span>
                 <div style={{ fontWeight: '600', marginTop: '4px', fontSize: '14px' }}>
-                  {record.vehicleInfo?.brand} {record.vehicleInfo?.model}
+                  {record.vehicleInfo?.brand} {record.vehicleInfo?.model} {record.vehicleCount > 1 ? `[Lô ${record.vehicleCount} xe]` : ''}
                 </div>
               </div>
               <div>

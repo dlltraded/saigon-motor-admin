@@ -65,11 +65,25 @@ export default function QuotePrint({ record, onClose }) {
 
         {/* Info Blocks */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px', marginBottom: '20px' }}>
-          <div><strong>Kính gửi Khách hàng:</strong> {record.customerName}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-            <div><strong>Số điện thoại:</strong> {record.phone}</div>
-            <div><strong>Ngày lập báo giá:</strong> {record.createdAt}</div>
-          </div>
+          {record.customerType === 'Doanh nghiệp' ? (
+            <>
+              <div style={{ textTransform: 'uppercase', fontWeight: 'bold' }}>Kính gửi: {record.companyName}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                <div><strong>Đại diện:</strong> {record.customerName}</div>
+                <div><strong>Mã số thuế:</strong> {record.taxCode}</div>
+                <div><strong>Số điện thoại:</strong> {record.phone}</div>
+                <div><strong>Ngày lập báo giá:</strong> {record.createdAt}</div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div><strong>Kính gửi Khách hàng:</strong> {record.customerName}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                <div><strong>Số điện thoại:</strong> {record.phone}</div>
+                <div><strong>Ngày lập báo giá:</strong> {record.createdAt}</div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Vehicle description table */}
@@ -80,8 +94,8 @@ export default function QuotePrint({ record, onClose }) {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <tbody>
               <tr>
-                <td style={{ padding: '6px', border: '1px solid #ccc', width: '25%' }}><strong>Loại xe:</strong></td>
-                <td style={{ padding: '6px', border: '1px solid #ccc', width: '25%' }}>{record.vehicleType}</td>
+                <td style={{ padding: '6px', border: '1px solid #ccc', width: '25%' }}><strong>Loại xe (SL):</strong></td>
+                <td style={{ padding: '6px', border: '1px solid #ccc', width: '25%' }}>{record.vehicleType} {record.vehicleCount > 1 ? `(x${record.vehicleCount} xe)` : ''}</td>
                 <td style={{ padding: '6px', border: '1px solid #ccc', width: '25%' }}><strong>Nhãn hiệu / Dòng xe:</strong></td>
                 <td style={{ padding: '6px', border: '1px solid #ccc', width: '25%' }}>{record.vehicleInfo?.brand} {record.vehicleInfo?.model}</td>
               </tr>
@@ -127,6 +141,7 @@ export default function QuotePrint({ record, onClose }) {
                     <td style={{ padding: '6px', border: '1px solid #ccc', textAlign: 'center' }}>1.{idx + 1}</td>
                     <td style={{ padding: '6px', border: '1px solid #ccc' }}>
                       <strong>{item.serviceName}</strong>
+                      {item.description && <div style={{ fontSize: '11px', color: '#444', fontStyle: 'italic', marginTop: '2px' }}>{item.description}</div>}
                       <div style={{ fontSize: '11px', color: '#666', marginTop: '2px' }}>
                         Đơn giá: {item.unitPrice.toLocaleString('vi-VN')} đ x Số lượng: {item.quantity} xe
                       </div>

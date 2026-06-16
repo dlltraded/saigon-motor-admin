@@ -1,15 +1,20 @@
 import React, { useState, useEffect } from 'react';
+import { extractVehicleInfoFromImage } from '../lib/geminiClient';
 
-import { ShieldCheck, ShieldAlert, Shield, ArrowLeft, Calculator, Sparkles, CheckCircle } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, Shield, ArrowLeft, Calculator, Sparkles, CheckCircle, Upload, Loader2 } from 'lucide-react';
 
 export default function IntakeForm({ onAddRecord, setTab, services }) {
   // Customer Info
+  const [customerType, setCustomerType] = useState('Cá nhân');
+  const [companyName, setCompanyName] = useState('');
+  const [taxCode, setTaxCode] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [source, setSource] = useState('Zalo');
   const [assignee, setAssignee] = useState('Định');
 
   // Vehicle Info
+  const [vehicleCount, setVehicleCount] = useState(1);
   const [vehicleType, setVehicleType] = useState('Ô tô');
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
@@ -37,10 +42,25 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
   const [customServicePrice, setCustomServicePrice] = useState('');
 
   // Risk Assessment Questions
-  const [hasCavet, setHasCavet] = useState('yes'); // yes, no
-  const [docType, setDocType] = useState('notarized'); // notarized, handwritten, none
-  const [numberMatch, setNumberMatch] = useState('yes'); // yes, mismatch
-  const [mortgageStatus, setMortgageStatus] = useState('no'); // no, mortgaged, dispute
+  const [docStatus, setDocStatus] = useState('complete');
+  const [docType, setDocType] = useState('notarized');
+  const [numberMatch, setNumberMatch] = useState('yes');
+  const [mortgageStatus, setMortgageStatus] = useState('no');
+  const [trafficFineStatus, setTrafficFineStatus] = useState('unchecked');
+  const [registrationProvince, setRegistrationProvince] = useState('local');
+  const [hasVatInvoice, setHasVatInvoice] = useState('yes');
+  const [lostCavetReason, setLostCavetReason] = useState('no_police_report');
+
+  // Tax Fields
+  const [newCarReferencePrice, setNewCarReferencePrice] = useState('');
+  const [estimatedRegistrationTax, setEstimatedRegistrationTax] = useState(0);
+  const [remainingQualityPercent, setRemainingQualityPercent] = useState(0);
+
+  // OCR AI States
+  const [isOcrLoading, setIsOcrLoading] = useState(false);
+  const [ocrError, setOcrError] = useState('');
+  const [vehicleCondition, setVehicleCondition] = useState('Xe cũ');
+  const [taxVehicleType, setTaxVehicleType] = useState('oto_duoi_9_cho'); // oto_duoi_9_cho, oto_ban_tai, oto_tai, xe_may // Xe mới, Xe cũ
 
   // Evaluated Risk
   const [evaluatedRisk, setEvaluatedRisk] = useState('Xanh');
@@ -69,43 +89,69 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
     const reasons = [];
     let risk = 'Xanh';
 
-    if (hasCavet === 'no') {
+    // 1. Phạt nguội (Always applicable)
+    if (trafficFineStatus === 'has_fine') {
       risk = 'Đỏ';
-      reasons.push("Không có Cà vẹt gốc (mất đăng ký)");
-    }
-
-    if (docType === 'none') {
-      risk = 'Đỏ';
-      reasons.push("Không có bất kỳ chứng từ mua bán, ủy quyền hợp pháp nào");
-    } else if (docType === 'handwritten') {
+      reasons.push("Xe có phạt nguội chưa nộp, cần thanh toán ngay mới được sang tên");
+    } else if (trafficFineStatus === 'unchecked') {
       if (risk !== 'Đỏ') risk = 'Vàng';
-      reasons.push("Chỉ có giấy tay mua bán không công chứng");
+      reasons.push("Chưa kiểm tra phạt nguội trên hệ thống CSGT");
     }
 
+    // 2. Tình trạng giấy tờ (Always applicable)
+    if (docStatus === 'missing') {
+      if (risk !== 'Đỏ') risk = 'Vàng';
+      reasons.push("Hồ sơ đang thiếu chứng từ (cà vẹt, HĐMB, hóa đơn...) cần bổ sung");
+    } else if (docStatus === 'invalid') {
+      risk = 'Đỏ';
+      reasons.push("Chứng từ không hợp lệ (sai thông tin, tẩy xóa, giả mạo...)");
+    }
+    
+    // 3. Số khung số máy (Always applicable)
     if (numberMatch === 'mismatch') {
       risk = 'Đỏ';
-      reasons.push("Số khung/số máy có dấu hiệu bị tẩy xóa, đục lại hoặc sai lệch so với đăng ký");
+      reasons.push("Số khung/số máy có dấu hiệu tẩy xóa, không khớp");
     }
 
-    if (mortgageStatus === 'dispute') {
-      risk = 'Đỏ';
-      reasons.push("Xe đang vướng tranh chấp dân sự hoặc nghi vấn xe mất cắp");
-    } else if (mortgageStatus === 'mortgaged') {
-      if (risk !== 'Đỏ') risk = 'Vàng';
-      reasons.push("Xe đang thế chấp ngân hàng cần giải chấp trước khi giao dịch");
-    }
-
-    if (ownersCount > 2) {
-      if (risk === 'Xanh') risk = 'Vàng';
-      reasons.push(`Xe qua nhiều đời chủ (${ownersCount} đời chủ) cần xác minh nguồn gốc trung gian`);
-    }
-
-    // Checking if inspection might be overdue
-    const currentDate = new Date("2026-06-09");
+    const serviceNames = selectedServices.map(s => s.name.toLowerCase());
+    const isSangTen = serviceNames.some(n => n.includes('sang tên') || n.includes('đời chủ'));
+    const isXoaTheChap = serviceNames.some(n => n.includes('giải chấp') || n.includes('thế chấp'));
+    const isRutHoSo = serviceNames.some(n => n.includes('rút hồ sơ'));
     
+    // Sang tên risks
+    if (isSangTen) {
+      if (docType === 'none') {
+        risk = 'Đỏ';
+        reasons.push("Không có chứng từ mua bán hợp pháp");
+      } else if (docType === 'handwritten') {
+        if (risk !== 'Đỏ') risk = 'Vàng';
+        reasons.push("Chỉ có giấy tay mua bán không công chứng");
+      }
+
+      if (mortgageStatus === 'dispute') {
+        risk = 'Đỏ';
+        reasons.push("Xe đang vướng tranh chấp dân sự");
+      } else if (mortgageStatus === 'mortgaged') {
+        if (risk !== 'Đỏ') risk = 'Vàng';
+        reasons.push("Xe đang thế chấp ngân hàng cần giải chấp");
+      }
+
+      if (ownersCount > 2) {
+        if (risk === 'Xanh') risk = 'Vàng';
+        reasons.push(`Xe qua nhiều đời chủ (${ownersCount} đời)`);
+      }
+    }
+
+    // Xóa thế chấp risks
+    if (isXoaTheChap) {
+      if (mortgageStatus === 'mortgaged') {
+        reasons.push("Xe đang thế chấp (Đã ghi nhận, chờ giải chấp)");
+      }
+    }
+
     setEvaluatedRisk(risk);
     setRiskReasons(reasons);
-  }, [hasCavet, docType, numberMatch, mortgageStatus, ownersCount]);
+  }, [docStatus, docType, numberMatch, mortgageStatus, ownersCount, trafficFineStatus, selectedServices]);
 
   // Seed default extra costs based on selected services
   useEffect(() => {
@@ -131,6 +177,7 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
         {
           id: serviceDef.id,
           name: serviceDef.name,
+          description: serviceDef.description || '',
           unitPrice: categoryData ? categoryData.serviceFee : 0,
           quantity: 1,
           stateFeeDescription: categoryData ? categoryData.stateFee : 'Chưa hỗ trợ cho loại xe này'
@@ -149,6 +196,7 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
     const newCustomService = {
       id: 'custom_' + Date.now(),
       name: customServiceName.trim(),
+      description: 'Dịch vụ tùy chỉnh',
       unitPrice: price,
       quantity: 1,
       stateFeeDescription: 'Dịch vụ tự chọn'
@@ -170,6 +218,12 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
     );
   };
 
+  const handleUpdateServiceDescription = (id, newDesc) => {
+    setSelectedServices(prev => 
+      prev.map(s => s.id === id ? { ...s, description: newDesc } : s)
+    );
+  };
+
   // Update specific service quantity
   const handleUpdateServiceQuantity = (id, newQty) => {
     setSelectedServices(prev => 
@@ -178,6 +232,74 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
   };
 
   // Calculated totals
+  
+  const handleOcrUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    setIsOcrLoading(true);
+    setOcrError('');
+    
+    try {
+      const data = await extractVehicleInfoFromImage(file);
+      
+      if (data.customerName) setCustomerName(data.customerName);
+      if (data.plateNumber) setPlateNumber(data.plateNumber);
+      if (data.brand) setBrand(data.brand);
+      if (data.model) setModel(data.model);
+      if (data.color) setColor(data.color);
+      if (data.frameNo) setFrameNo(data.frameNo);
+      if (data.engineNo) setEngineNo(data.engineNo);
+      if (data.capacity) setCapacity(data.capacity);
+      
+    } catch (err) {
+      setOcrError('Không thể đọc ảnh. Lỗi: ' + err.message);
+    } finally {
+      setIsOcrLoading(false);
+    }
+  };
+
+  const handleCalculateTax = () => {
+    const price = parseFloat(newCarReferencePrice) || 0;
+    if (price <= 0) {
+      alert('Vui lòng nhập giá xe hợp lệ');
+      return;
+    }
+
+    if (vehicleCondition === 'Xe mới') {
+      setRemainingQualityPercent(100);
+      let taxRate = 0.10; // Default Ô tô con
+      if (taxVehicleType === 'oto_ban_tai') taxRate = 0.06;
+      else if (taxVehicleType === 'oto_tai') taxRate = 0.02;
+      else if (taxVehicleType === 'xe_may') taxRate = 0.05; // Thành phố 5%, huyện 2%
+      
+      const taxValue = price * taxRate;
+      setEstimatedRegistrationTax(taxValue);
+    } else {
+      // Xe cũ: Tỷ lệ chất lượng còn lại * Thuế suất xe cũ
+      const currentYear = new Date().getFullYear();
+      const usedYears = currentYear - parseInt(year);
+      let qualityPercent = 20;
+
+      if (usedYears <= 1) qualityPercent = 90;
+      else if (usedYears <= 3) qualityPercent = 70;
+      else if (usedYears <= 6) qualityPercent = 50;
+      else if (usedYears <= 10) qualityPercent = 30;
+
+      setRemainingQualityPercent(qualityPercent);
+      
+      let taxRate = 0.02; // Ô tô cũ 2%
+      if (taxVehicleType === 'xe_may') taxRate = 0.01; // Xe máy cũ 1%
+      
+      const taxValue = (price * (qualityPercent / 100)) * taxRate;
+      setEstimatedRegistrationTax(taxValue);
+    }
+  };
+
+  const handleApplyTaxToStateFee = () => {
+    setStateFee(estimatedRegistrationTax);
+  };
+
   const totalServiceFee = selectedServices.reduce((sum, s) => sum + (s.unitPrice * s.quantity), 0);
   const totalQuote = totalServiceFee + stateFee + penalties + extraCosts - discount;
   const recommendedDeposit = Math.round(totalQuote * 0.5);
@@ -230,6 +352,10 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
 
     const newRecord = {
       id: `HS-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(100000 + Math.random() * 900000)}`,
+      customerType,
+      companyName,
+      taxCode,
+      vehicleCount,
       createdAt: new Date().toISOString().slice(0, 10),
       category: "Xe",
       customerName,
@@ -261,6 +387,7 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
       selectedServices: selectedServices.map(s => ({
         serviceId: s.id,
         serviceName: s.name,
+        description: s.description,
         unitPrice: s.unitPrice,
         quantity: s.quantity,
         subtotal: s.unitPrice * s.quantity
@@ -297,6 +424,59 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
         </div>
       </div>
 
+      {/* AI OCR Auto-Fill Section */}
+      <div style={{ padding: '0 0 20px 0' }}>
+        <div style={{ 
+          background: 'linear-gradient(to right, rgba(16, 185, 129, 0.05), rgba(59, 130, 246, 0.05))', 
+          border: '1px dashed rgba(16, 185, 129, 0.4)', 
+          borderRadius: '12px', 
+          padding: '20px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}>
+          <div>
+            <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-primary)', margin: '0 0 8px 0', fontSize: '15px' }}>
+              <Sparkles size={18} style={{ color: '#10b981' }}/>
+              AI Trích Xuất Ảnh Tự Động
+            </h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: 0 }}>
+              Tải ảnh Cà vẹt xe hoặc CCCD lên đây. AI sẽ tự động đọc chữ và điền sẵn vào các ô bên dưới giúp bạn.
+            </p>
+            {ocrError && <p style={{ color: 'var(--risk-red)', fontSize: '12px', marginTop: '8px' }}>{ocrError}</p>}
+          </div>
+          
+          <div style={{ position: 'relative' }}>
+            <input 
+              type="file" 
+              accept="image/*" 
+              onChange={handleOcrUpload}
+              style={{
+                position: 'absolute',
+                width: '100%',
+                height: '100%',
+                opacity: 0,
+                cursor: 'pointer'
+              }}
+              disabled={isOcrLoading}
+            />
+            <button className="btn btn-primary" style={{ pointerEvents: 'none', background: '#10b981', borderColor: '#10b981' }}>
+              {isOcrLoading ? (
+                <>
+                  <Loader2 size={16} style={{ animation: 'spin 2s linear infinite' }} />
+                  Đang quét ảnh...
+                </>
+              ) : (
+                <>
+                  <Upload size={16} />
+                  Chọn Ảnh
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
         
         {/* Step 1: Customer & Vehicle Basic */}
@@ -307,8 +487,27 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
           </h3>
           
           <div className="form-row">
+            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+              <label className="form-label">Loại khách hàng</label>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button type="button" className={`btn ${customerType === 'Cá nhân' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setCustomerType('Cá nhân')}>Cá nhân</button>
+                <button type="button" className={`btn ${customerType === 'Doanh nghiệp' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setCustomerType('Doanh nghiệp')}>Doanh nghiệp</button>
+              </div>
+            </div>
+            {customerType === 'Doanh nghiệp' && (
+              <>
+                <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                  <label className="form-label">Tên công ty / Doanh nghiệp *</label>
+                  <input type="text" className="form-control" placeholder="Công ty TNHH MTV..." value={companyName} onChange={e => setCompanyName(e.target.value)} required={customerType === 'Doanh nghiệp'} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Mã số thuế *</label>
+                  <input type="text" className="form-control" placeholder="0312345678" value={taxCode} onChange={e => setTaxCode(e.target.value)} required={customerType === 'Doanh nghiệp'} />
+                </div>
+              </>
+            )}
             <div className="form-group">
-              <label className="form-label">Tên khách hàng *</label>
+              <label className="form-label">{customerType === 'Doanh nghiệp' ? 'Người đại diện *' : 'Tên khách hàng *'}</label>
               <input type="text" className="form-control" placeholder="Nguyễn Văn A" value={customerName} onChange={e => setCustomerName(e.target.value)} required />
             </div>
             <div className="form-group">
@@ -328,6 +527,10 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
           </div>
 
           <div className="form-row" style={{ marginTop: '10px' }}>
+            <div className="form-group">
+              <label className="form-label">Số lượng xe</label>
+              <input type="number" min="1" className="form-control" value={vehicleCount} onChange={e => setVehicleCount(parseInt(e.target.value) || 1)} />
+            </div>
             <div className="form-group">
               <label className="form-label">Loại xe cơ giới</label>
               <div style={{ display: 'flex', gap: '10px' }}>
@@ -380,118 +583,10 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
           </div>
         </div>
 
-        {/* Step 2: Risk Assessment */}
-        <div className="card" style={{ borderLeft: `4px solid ${evaluatedRisk === 'Xanh' ? 'var(--risk-green)' : evaluatedRisk === 'Vàng' ? 'var(--risk-yellow)' : 'var(--risk-red)'}` }}>
-          <h3 style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '10px', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', background: 'var(--brand-color)', color: '#fff', borderRadius: '50%', fontSize: '12px' }}>2</span>
-            Đánh Giá Pháp Lý & Phân Hạng Rủi Ro
-          </h3>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-            {/* Questions list */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div className="form-group">
-                <label className="form-label">1. Cà vẹt xe gốc (Đăng ký xe)</label>
-                <select className="form-control" value={hasCavet} onChange={e => setHasCavet(e.target.value)}>
-                  <option value="yes">Có cà vẹt xe gốc hợp lệ</option>
-                  <option value="no">Bị mất / Rách nát / Không có bản gốc</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">2. Chứng từ mua bán hiện tại</label>
-                <select className="form-control" value={docType} onChange={e => setDocType(e.target.value)}>
-                  <option value="notarized">Hợp đồng mua bán công chứng / Quyết định thanh lý/thừa kế hợp lệ</option>
-                  <option value="handwritten">Chỉ có giấy tay ký kết giữa các bên (không công chứng)</option>
-                  <option value="none">Không có chứng từ mua bán cũ (mất liên lạc chủ cũ)</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">3. Số khung số máy thực tế</label>
-                <select className="form-control" value={numberMatch} onChange={e => setNumberMatch(e.target.value)}>
-                  <option value="yes">Trùng khớp đăng ký & rõ ràng</option>
-                  <option value="mismatch">Nghi ngờ đục lại, hư hỏng hoặc lệch số</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">4. Tranh chấp & Thế chấp</label>
-                <select className="form-control" value={mortgageStatus} onChange={e => setMortgageStatus(e.target.value)}>
-                  <option value="no">Không có thế chấp, không tranh chấp</option>
-                  <option value="mortgaged">Xe đang thế chấp ngân hàng (chưa xóa thế chấp)</option>
-                  <option value="dispute">Đang có tranh chấp chủ sở hữu hoặc bị ngăn chặn do phạt nguội/án hình sự</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Assessment Result Box */}
-            <div style={{ 
-              background: 'var(--bg-primary)', 
-              borderRadius: '8px', 
-              border: '1px solid var(--border-color)', 
-              padding: '16px',
-              display: 'flex', 
-              flexDirection: 'column', 
-              justifyContent: 'space-between'
-            }}>
-              <div>
-                <span style={{ fontSize: '11px', color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>KẾT QUẢ PHÂN LOẠI HỒ SƠ</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
-                  {evaluatedRisk === 'Xanh' && (
-                    <>
-                      <ShieldCheck size={24} style={{ color: 'var(--risk-green)' }} />
-                      <span className="badge badge-risk-green" style={{ fontSize: '13px' }}>Hồ sơ xanh (An toàn)</span>
-                    </>
-                  )}
-                  {evaluatedRisk === 'Vàng' && (
-                    <>
-                      <Shield size={24} style={{ color: 'var(--risk-yellow)' }} />
-                      <span className="badge badge-risk-yellow" style={{ fontSize: '13px' }}>Hồ sơ vàng (Cần duyệt)</span>
-                    </>
-                  )}
-                  {evaluatedRisk === 'Đỏ' && (
-                    <>
-                      <ShieldAlert size={24} style={{ color: 'var(--risk-red)' }} />
-                      <span className="badge badge-risk-red" style={{ fontSize: '13px' }}>Hồ sơ đỏ (Rủi ro cao)</span>
-                    </>
-                  )}
-                </div>
-
-                <div style={{ marginTop: '16px' }}>
-                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: '500' }}>Cảnh báo chi tiết:</span>
-                  {riskReasons.length === 0 ? (
-                    <div style={{ color: 'var(--risk-green)', fontSize: '12px', marginTop: '6px' }}>
-                      ✓ Hồ sơ đủ điều kiện xử lý nhanh, không phát hiện rủi ro pháp lý.
-                    </div>
-                  ) : (
-                    <ul style={{ paddingLeft: '16px', margin: '6px 0 0 0', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      {riskReasons.map((r, i) => (
-                        <li key={i} style={{ color: evaluatedRisk === 'Đỏ' ? '#f87171' : 'var(--risk-yellow)' }}>{r}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-
-              <div style={{ 
-                borderTop: '1px solid var(--border-color)', 
-                paddingTop: '12px', 
-                marginTop: '12px', 
-                fontSize: '11px', 
-                color: 'var(--text-tertiary)',
-                lineHeight: '1.4'
-              }}>
-                * Kết quả thẩm định tự động dựa trên quy tắc nghiệp vụ nội bộ 368 Group & quy định Thông tư 79/2024/TT-BCA.
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Step 3: Service Selection & Dynamic Calculator */}
+        
         <div className="card">
           <h3 style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '10px', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', background: 'var(--brand-color)', color: '#fff', borderRadius: '50%', fontSize: '12px' }}>3</span>
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', background: 'var(--brand-color)', color: '#fff', borderRadius: '50%', fontSize: '12px' }}>2</span>
             Dịch vụ & Tính Toán Báo Giá Tự Động
           </h3>
 
@@ -536,9 +631,14 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
                       {/* Service Name */}
                       <div style={{ flex: '2 1 250px' }}>
                         <div style={{ fontWeight: '600', fontSize: '14px', color: 'var(--text-primary)' }}>{service.name}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginTop: '4px' }}>
-                          {serviceDef ? serviceDef.description : 'Dịch vụ tự chọn / tùy chỉnh'}
-                        </div>
+                        <input 
+                          type="text" 
+                          className="form-control" 
+                          value={service.description || ''} 
+                          onChange={e => handleUpdateServiceDescription(service.id, e.target.value)} 
+                          placeholder="Nhập mô tả chi tiết cho khách hàng..."
+                          style={{ height: '24px', fontSize: '11px', padding: '0 8px', marginTop: '4px', background: 'var(--bg-primary)' }}
+                        />
                       </div>
 
                       {/* Unit Price (Editable) */}
@@ -665,7 +765,99 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
             </div>
           </div>
 
-          <div className="form-row" style={{ marginTop: '16px' }}>
+          
+        {/* Step 3: Risk Assessment */}
+        <div className="card" style={{ borderLeft: `4px solid ${evaluatedRisk === 'Xanh' ? 'var(--risk-green)' : evaluatedRisk === 'Vàng' ? 'var(--risk-yellow)' : 'var(--risk-red)'}` }}>
+          <h3 style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '10px', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', background: 'var(--brand-color)', color: '#fff', borderRadius: '50%', fontSize: '12px' }}>3</span>
+            Đánh Giá Pháp Lý & Phân Hạng Rủi Ro
+          </h3>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+            {/* Questions list */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              
+              <div className="form-group">
+                <label className="form-label">Tình trạng Phạt nguội / Vi phạm giao thông</label>
+                <select className="form-control" value={trafficFineStatus} onChange={e => setTrafficFineStatus(e.target.value)}>
+                  <option value="unchecked">Chưa kiểm tra phạt nguội</option>
+                  <option value="none">Đã kiểm tra - Không có vi phạm</option>
+                  <option value="has_fine">Có vi phạm chưa nộp phạt (Chặn sang tên)</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Tình trạng Giấy tờ</label>
+                <select className="form-control" value={docStatus} onChange={e => setDocStatus(e.target.value)}>
+                  <option value="complete">Đầy đủ chứng từ hợp lệ (Cavet, HĐMB, Ủy quyền...)</option>
+                  <option value="missing">Thiếu chứng từ (Cần thu thập thêm)</option>
+                  <option value="invalid">Chứng từ không hợp lệ / Hết hạn / Tẩy xóa</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Số khung số máy thực tế so với giấy tờ</label>
+                <select className="form-control" value={numberMatch} onChange={e => setNumberMatch(e.target.value)}>
+                  <option value="yes">Trùng khớp đăng ký & rõ ràng</option>
+                  <option value="mismatch">Nghi ngờ đục lại, hư hỏng hoặc lệch số</option>
+                </select>
+              </div>
+
+              {selectedServices.some(s => s.name.toLowerCase().includes('sang tên') || s.name.toLowerCase().includes('đời chủ')) && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Chứng từ mua bán hiện tại</label>
+                    <select className="form-control" value={docType} onChange={e => setDocType(e.target.value)}>
+                      <option value="notarized">HĐMB công chứng / Quyết định hợp lệ</option>
+                      <option value="handwritten">Chỉ có giấy tay (không công chứng)</option>
+                      <option value="none">Không có chứng từ mua bán cũ</option>
+                    </select>
+                  </div>
+                  
+                  <div className="form-group">
+                    <label className="form-label">Tranh chấp & Thế chấp</label>
+                    <select className="form-control" value={mortgageStatus} onChange={e => setMortgageStatus(e.target.value)}>
+                      <option value="no">Không tranh chấp, không thế chấp</option>
+                      <option value="mortgaged">Đang thế chấp (Chưa giải chấp)</option>
+                      <option value="dispute">Đang có tranh chấp / mất cắp</option>
+                    </select>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Risk result */}
+            <div style={{ background: 'var(--bg-secondary)', padding: '20px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                <ShieldCheck size={32} style={{ color: evaluatedRisk === 'Xanh' ? 'var(--risk-green)' : evaluatedRisk === 'Vàng' ? 'var(--risk-yellow)' : 'var(--risk-red)' }} />
+                <div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-tertiary)', fontWeight: '600', textTransform: 'uppercase' }}>Hạng Rủi Ro</div>
+                  <div style={{ fontSize: '20px', fontWeight: 'bold', color: evaluatedRisk === 'Xanh' ? 'var(--risk-green)' : evaluatedRisk === 'Vàng' ? 'var(--risk-yellow)' : 'var(--risk-red)' }}>
+                    Mức độ {evaluatedRisk}
+                  </div>
+                </div>
+              </div>
+              
+              {riskReasons.length > 0 ? (
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: '600', marginBottom: '8px' }}>Các vấn đề phát hiện:</div>
+                  <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {riskReasons.map((reason, idx) => (
+                      <li key={idx} style={{ color: evaluatedRisk === 'Đỏ' && (reason.includes('phạt nguội') || reason.includes('Cà vẹt') || reason.includes('khung') || reason.includes('chứng từ') || reason.includes('tranh chấp')) ? 'var(--risk-red)' : 'inherit' }}>
+                        {reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <div style={{ fontSize: '13px', color: 'var(--risk-green)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <CheckCircle size={16} /> Hồ sơ đầy đủ pháp lý, đủ điều kiện tiếp nhận.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+<div className="form-row" style={{ marginTop: '16px' }}>
             <div className="form-group">
               <label className="form-label">Nhân sự phụ trách</label>
               <select className="form-control" value={assignee} onChange={e => setAssignee(e.target.value)}>
@@ -682,6 +874,77 @@ export default function IntakeForm({ onAddRecord, setTab, services }) {
               <Calculator size={18} />
               <span style={{ fontWeight: '600', fontSize: '14px' }}>Bảng Dự Tính Chi Phí</span>
             </div>
+
+            
+          {/* Uoc Tinh Thue Truoc Ba */}
+          <div style={{ background: 'var(--bg-secondary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-color)', marginBottom: '16px' }}>
+            <h4 style={{ fontSize: '14px', margin: '0 0 12px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Calculator size={16} style={{ color: 'var(--brand-color)' }} />
+              Công Cụ Ước Tính Thuế Trước Bạ
+            </h4>
+            <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '12px' }}>
+              <div className="form-group" style={{ margin: 0, flex: 1 }}>
+                <label className="form-label" style={{ fontSize: '12px' }}>Tình trạng xe</label>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button type="button" className={`btn ${vehicleCondition === 'Xe cũ' ? 'btn-primary' : 'btn-secondary'}`} style={{ flex: 1, padding: '6px' }} onClick={() => setVehicleCondition('Xe cũ')}>Xe Cũ (Sang tên)</button>
+                  <button type="button" className={`btn ${vehicleCondition === 'Xe mới' ? 'btn-primary' : 'btn-secondary'}`} style={{ flex: 1, padding: '6px' }} onClick={() => setVehicleCondition('Xe mới')}>Xe Mới (10%)</button>
+                </div>
+              </div>
+            </div>
+            
+            <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end' }}>
+              <div className="form-group" style={{ margin: 0, flex: 1.5 }}>
+                <label className="form-label" style={{ fontSize: '12px' }}>Phân loại phương tiện</label>
+                <select className="form-control" value={taxVehicleType} onChange={e => setTaxVehicleType(e.target.value)} style={{ fontSize: '13px' }}>
+                  <option value="oto_duoi_9_cho">Ô tô con (Dưới 9 chỗ)</option>
+                  <option value="oto_ban_tai">Ô tô bán tải (Pick-up)</option>
+                  <option value="oto_tai">Ô tô tải / Sơ mi rơ moóc</option>
+                  <option value="xe_may">Xe máy (Mô tô 2 bánh)</option>
+                </select>
+              </div>
+              <div className="form-group" style={{ margin: 0, flex: 1.5 }}>
+                <label className="form-label" style={{ fontSize: '12px' }}>Giá trị (VNĐ)</label>
+                <input type="number" className="form-control" value={newCarReferencePrice} onChange={e => setNewCarReferencePrice(e.target.value)} placeholder="VD: 500000000" />
+              </div>
+              <button type="button" className="btn btn-secondary" onClick={handleCalculateTax}>Tính Toán</button>
+            </div>
+            
+            {estimatedRegistrationTax > 0 && (
+              <div style={{ marginTop: '12px', padding: '12px', background: 'var(--bg-primary)', borderRadius: '6px', border: '1px dashed var(--brand-color)', fontSize: '13px' }}>
+                {vehicleCondition === 'Xe cũ' ? (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <span>Tỷ lệ chất lượng còn lại ({new Date().getFullYear()} - {year}):</span>
+                      <strong>{remainingQualityPercent}%</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                      <span>Giá tính thuế:</span>
+                      <strong>{((newCarReferencePrice * remainingQualityPercent) / 100).toLocaleString('vi-VN')} đ</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-color)', paddingTop: '8px', color: 'var(--brand-color)', fontWeight: 'bold' }}>
+                      <span>Thuế trước bạ ({taxVehicleType === 'xe_may' ? '1%' : '2%'}):</span>
+                      <span>{estimatedRegistrationTax.toLocaleString('vi-VN')} đ</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                      <span>Giá tính thuế (Theo HĐ VAT):</span>
+                      <strong>{parseFloat(newCarReferencePrice).toLocaleString('vi-VN')} đ</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-color)', paddingTop: '8px', color: 'var(--brand-color)', fontWeight: 'bold' }}>
+                      <span>Thuế trước bạ ({taxVehicleType === 'oto_ban_tai' ? '6%' : taxVehicleType === 'oto_tai' ? '2%' : taxVehicleType === 'xe_may' ? '5%' : '10%'}):</span>
+                      <span>{estimatedRegistrationTax.toLocaleString('vi-VN')} đ</span>
+                    </div>
+                  </>
+                )}
+                
+                <button type="button" onClick={handleApplyTaxToStateFee} style={{ width: '100%', marginTop: '12px', padding: '8px', background: 'var(--brand-color)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', fontWeight: '600' }}>
+                  Áp dụng vào Lệ phí nhà nước
+                </button>
+              </div>
+            )}
+          </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
               <div className="form-group">
