@@ -146,6 +146,7 @@ export default function IntroPortal({ onUnlock }) {
         </div>
 
         {/* Brand Header */}
+        <img src="/logo.png" alt="Saigon Motor Logo" style={{ width: '120px', height: 'auto', marginBottom: '16px', margin: '0 auto' }} />
         <h1 
           className="text-neon-glow" 
           style={{ 
