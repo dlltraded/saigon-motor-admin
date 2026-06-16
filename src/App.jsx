@@ -9,6 +9,7 @@ import AiAssistant from './components/AiAssistant';
 import QuotePrint from './components/QuotePrint';
 import IntroPortal from './components/IntroPortal';
 import ServiceManager from './components/ServiceManager';
+import PwaInstallPrompt from './components/PwaInstallPrompt';
 import { LayoutDashboard, FileText, ClipboardPlus, Sparkles, Shield, Menu, LogOut, Settings } from 'lucide-react';
 
 
@@ -285,6 +286,9 @@ export default function App() {
             <span>Đăng Xuất (Khóa App)</span>
           </button>
         </nav>
+
+        {/* PWA Install Prompt (only shows if installable and not installed) */}
+        <PwaInstallPrompt />
 
         {/* Sidebar Footer Info */}
         <div style={{ 
